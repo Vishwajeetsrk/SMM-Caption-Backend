@@ -3,14 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { GoogleGenAI } from "@google/genai";
-
-// Use Replit AI Integrations Gemini client
-const genAI = new GoogleGenAI(process.env.AI_INTEGRATIONS_GEMINI_API_KEY || "dummy");
-const model = genAI.getGenerativeModel({ 
-  model: "gemini-2.5-flash",
-  baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL 
-} as any);
+import { ai } from "./replit_integrations/image/client";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -22,8 +15,12 @@ export async function registerRoutes(
 
       const prompt = `Write an Instagram caption about "${keyword}". Tone: ${tone}. Include hashtags.`;
 
-      const result = await model.generateContent(prompt);
-      const generatedText = result.response.text();
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+      });
+
+      const generatedText = response.candidates?.[0]?.content?.parts?.[0]?.text;
 
       if (generatedText) {
         // Save to history

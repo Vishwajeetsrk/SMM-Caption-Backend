@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Copy, History } from "lucide-react";
+import type { Caption } from "@shared/schema";
 
 function Home() {
   return (
@@ -37,14 +38,14 @@ function NewPage() {
   const [tone, setTone] = useState("funny");
   const { toast } = useToast();
 
-  const { data: recentCaptions } = useQuery({
+  const { data: recentCaptions } = useQuery<Caption[]>({
     queryKey: ["/api/captions"],
   });
 
   const mutation = useMutation({
     mutationFn: async (data: { keyword: string; tone: string }) => {
       const res = await apiRequest("POST", "/api/generate-caption", data);
-      return res.json();
+      return res.json() as Promise<{ caption: string }>;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/captions"] });
@@ -123,7 +124,7 @@ function NewPage() {
             <h3>Recent Captions</h3>
           </div>
           <div className="grid gap-4">
-            {recentCaptions.map((cap: any) => (
+            {recentCaptions.map((cap) => (
               <Card key={cap.id} className="hover-elevate">
                 <CardContent className="p-4 flex justify-between items-start gap-4">
                   <div className="space-y-1 overflow-hidden">
