@@ -6,7 +6,6 @@ export const captions = pgTable("captions", {
   id: serial("id").primaryKey(),
   keyword: text("keyword").notNull(),
   tone: text("tone").notNull(),
-  length: text("length").notNull(),
   caption: text("caption").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });

@@ -3,6 +3,14 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
+import { GoogleGenAI } from "@google/genai";
+
+// Use Replit AI Integrations Gemini client
+const genAI = new GoogleGenAI(process.env.AI_INTEGRATIONS_GEMINI_API_KEY || "dummy");
+const model = genAI.getGenerativeModel({ 
+  model: "gemini-2.5-flash",
+  baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL 
+} as any);
 
 export async function registerRoutes(
   httpServer: Server,
@@ -10,44 +18,23 @@ export async function registerRoutes(
 ): Promise<Server> {
   app.post(api.captions.generate.path, async (req, res) => {
     try {
-      const { keyword, tone, length } = api.captions.generate.input.parse(req.body);
+      const { keyword, tone } = api.captions.generate.input.parse(req.body);
 
-      console.log(`Generating caption for: ${keyword}, ${tone}, ${length}`);
+      const prompt = `Write an Instagram caption about "${keyword}". Tone: ${tone}. Include hashtags.`;
 
-      const apiKey = process.env.AI_INTEGRATIONS_GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-      if (!apiKey) {
-        return res.status(500).json({ error: "API Key not configured" });
-      }
+      const result = await model.generateContent(prompt);
+      const generatedText = result.response.text();
 
-      const prompt = `Write an Instagram caption about "${keyword}". Tone: ${tone}. Length: ${length}. Include hashtags.`;
-
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }]
-          })
-        }
-      );
-
-      const data = await response.json();
-
-      if (data.candidates && data.candidates.length > 0) {
-        const generatedText = data.candidates[0].content.parts[0].text;
-        
+      if (generatedText) {
         // Save to history
         await storage.createCaption({
           keyword,
           tone,
-          length,
           caption: generatedText
         });
 
         res.json({ caption: generatedText });
       } else {
-        console.error("Gemini API Error:", JSON.stringify(data, null, 2));
         res.status(500).json({ error: "Failed to generate caption" });
       }
     } catch (error) {
