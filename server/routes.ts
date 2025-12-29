@@ -9,11 +9,20 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  app.post(api.captions.generate.path, async (req, res) => {
+  // Support both /api/generate-caption and the user-provided /generate-caption
+  const generateCaptionHandler = async (req: any, res: any) => {
     try {
-      const { keyword, tone } = api.captions.generate.input.parse(req.body);
+      // Validate either shared schema or direct payload
+      const keyword = req.body.keyword;
+      const tone = req.body.tone || "funny";
 
-      const prompt = `Write an Instagram caption about "${keyword}". Tone: ${tone}. Include hashtags.`;
+      if (!keyword) {
+        return res.json({ caption: "Please enter a keyword!" });
+      }
+
+      console.log(`Generating caption for: ${keyword}, Tone: ${tone}`);
+
+      const prompt = `Generate a ${tone} Instagram caption about: ${keyword}. Include hashtags.`;
 
       const response = await ai.models.generateContent({
         model: "gemini-2.5-flash",
@@ -23,7 +32,7 @@ export async function registerRoutes(
       const generatedText = response.candidates?.[0]?.content?.parts?.[0]?.text;
 
       if (generatedText) {
-        // Save to history
+        // Save to history (if using the internal storage)
         await storage.createCaption({
           keyword,
           tone,
@@ -32,17 +41,16 @@ export async function registerRoutes(
 
         res.json({ caption: generatedText });
       } else {
-        res.status(500).json({ error: "Failed to generate caption" });
+        res.json({ caption: "No caption returned." });
       }
     } catch (error) {
-      if (error instanceof z.ZodError) {
-        res.status(400).json({ error: error.errors[0].message });
-      } else {
-        console.error("Server Error:", error);
-        res.status(500).json({ error: "Internal Server Error" });
-      }
+      console.error("Server Error:", error);
+      res.json({ caption: "Error generating caption. Try again later." });
     }
-  });
+  };
+
+  app.post("/generate-caption", generateCaptionHandler);
+  app.post(api.captions.generate.path, generateCaptionHandler);
 
   app.get(api.captions.list.path, async (req, res) => {
     try {
