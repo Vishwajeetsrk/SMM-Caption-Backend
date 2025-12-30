@@ -98,6 +98,7 @@ function NewPage() {
                   <SelectItem value="motivational">Motivational</SelectItem>
                   <SelectItem value="romantic">Romantic</SelectItem>
                   <SelectItem value="cute">Cute</SelectItem>
+                  <SelectItem value="business">Business</SelectItem>
                 </SelectContent>
               </Select>
             </div>
